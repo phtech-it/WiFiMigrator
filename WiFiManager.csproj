@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- .NET Framework 4.8: gia' incluso in Windows 11 e Windows 10 (dalla 1903),
+         quindi sul PC di destinazione non va installato nulla. -->
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <ApplicationManifest>src\app.manifest</ApplicationManifest>
+    <ApplicationIcon>assets\app.ico</ApplicationIcon>
+    <AssemblyName>WiFiMigrator</AssemblyName>
+    <AssemblyTitle>Windows WiFi Migrator Tool (WWMT)</AssemblyTitle>
+    <Product>Windows WiFi Migrator Tool (WWMT)</Product>
+    <Version>2.0.0</Version>
+    <FileVersion>2.0.0.0</FileVersion>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <InformationalVersion>2.0 (20/12/2026)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Company>PHTech.it</Company>
+    <Authors>PHTech.it</Authors>
+    <Copyright>© 2026 PHTech.it</Copyright>
+    <Description>Windows WiFi Migrator Tool (WWMT) — esporta e importa profili Wi-Fi tra PC Windows</Description>
+    <!-- Un solo file in uscita: niente .exe.config e niente .pdb -->
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="System.Web.Extensions" />
+    <!-- QRCoder e' incorporato nell'exe come risorsa (vedi Program.cs), non copiato accanto -->
+    <PackageReference Include="QRCoder" Version="1.8.0" GeneratePathProperty="true" ExcludeAssets="runtime" />
+    <EmbeddedResource Include="$(PkgQRCoder)\lib\net40\QRCoder.dll" LogicalName="QRCoder.dll" Visible="false" />
+    <EmbeddedResource Include="THIRD-PARTY-NOTICES.txt" LogicalName="THIRD-PARTY-NOTICES.txt" />
+  </ItemGroup>
+
+</Project>

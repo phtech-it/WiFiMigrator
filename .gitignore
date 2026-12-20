@@ -1,0 +1,22 @@
+# --- Output di build .NET ---
+bin/
+obj/
+dist/
+dist-standalone/
+dist-portable/
+
+# --- File utente / IDE ---
+*.user
+*.suo
+.vs/
+.idea/
+*.userprefs
+
+# --- Log e temporanei ---
+*.log
+icon-preview.png
+_smoke-report.html
+
+# --- OS ---
+Thumbs.db
+desktop.ini

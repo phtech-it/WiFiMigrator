@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+
+namespace WiFiManager
+{
+    /// <summary>
+    /// Crea un report HTML brandizzato PHTech con la "scheda credenziali Wi-Fi":
+    /// tabella delle reti (SSID, sicurezza, password) + un QR per ciascuna rete.
+    /// Apribile nel browser e stampabile / salvabile in PDF (Ctrl+P → Salva come PDF).
+    /// </summary>
+    public static class ReportBuilder
+    {
+        // Firma per riconoscere i nostri report quando si elimina il backup.
+        // Uguale in ogni lingua; AppInfo.Version inizia sempre con "v".
+        private const string Marker = "<b>WWMT v";
+
+        /// <summary>True se il file e' un report generato da WWMT (contiene password in chiaro).</summary>
+        public static bool IsReport(string path)
+        {
+            try
+            {
+                return File.ReadAllText(path).Contains(Marker);
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
+        public static string BuildHtml(IEnumerable<WifiProfile> profiles)
+        {
+            var rows = new StringBuilder();
+            int n = 0;
+            foreach (var p in profiles)
+            {
+                n++;
+                string qr;
+                try
+                {
+                    string b64 = Convert.ToBase64String(WifiQr.PngBytesFor(p, 4));
+                    qr = "<img class='qr' src='data:image/png;base64," + b64 + "' alt='QR'>";
+                }
+                catch { qr = "<span class='muted'>—</span>"; }
+
+                string pwd = p.HasPassword
+                    ? "<code>" + Enc(p.Password) + "</code>"
+                    : "<span class='muted'>" + p.NoPasswordText + "</span>";
+
+                rows.Append("<tr><td class='num'>").Append(n).Append("</td>")
+                    .Append("<td class='ssid'>").Append(Enc(p.Name)).Append("</td>")
+                    .Append("<td>").Append(Enc(string.IsNullOrEmpty(p.Security) ? "—" : p.Security)).Append("</td>")
+                    .Append("<td>").Append(pwd).Append("</td>")
+                    .Append("<td class='qrcell'>").Append(qr).Append("</td></tr>");
+            }
+
+            string title = L.T("Scheda credenziali Wi-Fi", "Wi-Fi credentials sheet");
+            string date = L.T("dd/MM/yyyy", "yyyy-MM-dd");
+            string today = DateTime.Now.ToString(date, CultureInfo.InvariantCulture);
+            string stamp = DateTime.Now.ToString(date + " HH:mm", CultureInfo.InvariantCulture);
+
+            return @"<!DOCTYPE html>
+<html lang='" + L.T("it", "en") + @"'><head><meta charset='utf-8'>
+<title>" + title + @" — PHTech.it</title>
+<style>
+  :root{ --navy:#0B2A4A; --navy2:#081F38; --azure:#1CA4E2; --gray:#6B7280; --bg:#F2F4F7; }
+  *{ box-sizing:border-box; }
+  body{ font-family:'Segoe UI',Arial,sans-serif; color:#1A2230; margin:0; background:#fff; }
+  .head{ background:var(--navy); color:#fff; padding:26px 32px; }
+  .head h1{ margin:0; font-size:22px; }
+  .head .sub{ color:#B7C7D8; margin-top:4px; font-size:13px; }
+  .head .payoff{ color:var(--azure); font-style:italic; font-weight:bold; margin-top:8px; font-size:14px; }
+  .meta{ display:flex; gap:24px; padding:14px 32px; background:var(--bg); color:var(--gray); font-size:13px; border-bottom:3px solid var(--azure); }
+  .meta b{ color:#1A2230; }
+  .warn{ margin:18px 32px; padding:12px 16px; border-left:4px solid #E03131; background:#FDECEC; color:#8a1f1f; font-size:13px; border-radius:4px; }
+  table{ width:calc(100% - 64px); margin:8px 32px 24px; border-collapse:collapse; font-size:14px; }
+  thead th{ background:var(--navy2); color:#fff; text-align:left; padding:10px 12px; }
+  tbody td{ padding:10px 12px; border-bottom:1px solid #E5E9F0; vertical-align:middle; }
+  tbody tr:nth-child(even){ background:#F7F9FC; }
+  td.num{ color:var(--gray); width:34px; }
+  td.ssid{ font-weight:bold; }
+  code{ background:#EEF3F8; padding:2px 6px; border-radius:4px; font-size:13px; }
+  .muted{ color:var(--gray); }
+  .qrcell{ width:96px; text-align:center; }
+  img.qr{ width:86px; height:86px; image-rendering:pixelated; }
+  .foot{ padding:18px 32px 40px; color:var(--gray); font-size:12px; }
+  .foot a{ color:var(--azure); text-decoration:none; font-weight:bold; }
+  @media print{
+    .warn{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .head,.meta,thead th{ -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    tbody tr{ page-break-inside:avoid; }
+  }
+</style></head><body>
+  <div class='head'>
+    <h1>📡 " + title + @"</h1>
+    <div class='sub'>Windows WiFi Migrator Tool (WWMT) — PHTech.it</div>
+    <div class='payoff'>#La semplicità che conta</div>
+  </div>
+  <div class='meta'>
+    <div>" + L.T("Data", "Date") + @": <b>" + today + @"</b></div>
+    <div>" + L.T("Reti", "Networks") + @": <b>" + n + @"</b></div>
+    <div>" + L.T("Generato da", "Generated by") + @": <b>WWMT " + AppInfo.Version + @"</b></div>
+  </div>
+  <div class='warn'>⚠ " + L.T("Questo documento contiene le password in chiaro. Conservalo in luogo sicuro ed eliminalo a migrazione completata.",
+        "This document contains passwords in plain text. Keep it safe and delete it once the migration is complete.") + @"</div>
+  <table>
+    <thead><tr><th>#</th><th>" + L.T("Rete", "Network") + @" (SSID)</th><th>" + L.T("Sicurezza", "Security") + @"</th><th>Password</th><th>QR</th></tr></thead>
+    <tbody>" + rows + @"</tbody>
+  </table>
+  <div class='foot'>" + L.T("Report generato il ", "Report generated on ") + @"" + stamp + @" • <a href='https://www.phtech.it'>www.phtech.it</a> • © 2026 PHTech.it</div>
+</body></html>";
+        }
+
+        private static string Enc(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            return s.Replace("&", "&amp;")
+                    .Replace("<", "&lt;")
+                    .Replace(">", "&gt;")
+                    .Replace("\"", "&quot;");
+        }
+    }
+}
